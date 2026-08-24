@@ -145,10 +145,25 @@ def check_groundedness(question: str, answer: str, context: str) -> str:
 
 
 if __name__ == "__main__":
-    try:
-        question = input("Enter your question: ")
-        answer, context = generate_answer(question)
-        print("\n--- Answer ---\n")
-        print(answer)
-    except RuntimeError as error:
-        print(f"\nError: {error}")
+    print("Ask a question about the document. Type 'exit' or 'quit' to end.")
+
+    while True:
+        try:
+            question = input("\nEnter your question: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nProgram ended.")
+            break
+
+        if question.lower() in {"exit", "quit"}:
+            print("Program ended.")
+            break
+
+        if not question:
+            continue
+
+        try:
+            answer, context = generate_answer(question)
+            print("\n--- Answer ---\n")
+            print(answer)
+        except RuntimeError as error:
+            print(f"\nError: {error}")

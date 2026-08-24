@@ -7,6 +7,7 @@ import os
 import pickle
 
 import faiss
+from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
 from ingest import load_document_pages, chunk_pages
