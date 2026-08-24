@@ -39,6 +39,7 @@ def create_embeddings(chunks: list[dict]):
         show_progress_bar=True,   # visual progress bar for larger documents
         convert_to_numpy=True,    # FAISS expects numpy arrays, not lists
     )
+    faiss.normalize_L2(embeddings)
     return embeddings
 
 
@@ -54,7 +55,7 @@ def build_faiss_index(embeddings):
     # IndexFlatL2 = brute-force exact search using Euclidean (L2) distance.
     # Fine for a small document (25-30 pages); larger corpora would want
     # an approximate index like HNSW for speed.
-    index = faiss.IndexFlatL2(dimension)
+    index = faiss.IndexFlatIP(dimension)
     index.add(embeddings)
 
     return index

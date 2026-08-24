@@ -11,9 +11,9 @@ If the requested information cannot be found in the document, the system returns
 ## Features
 
 - PDF text extraction
-- Overlapping text chunking
+- Recursive token-based overlapping chunking
 - Local sentence-transformer embeddings
-- FAISS vector similarity search
+- FAISS cosine-similarity search
 - Top-k document retrieval
 - Similarity threshold for retrieval gating
 - Groq-based grounded answer generation

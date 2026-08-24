@@ -1,0 +1,7 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://coding-gateway.fissionlabs.com/gateway/anthropic",
+    "ANTHROPIC_AUTH_TOKEN": "cv_OBoL5tkquZTWD0UgW0wIBgBR4D0JbLwCxxSTKLfRWXo",
+    "ANTHROPIC_CUSTOM_HEADERS": "x-client-app: claude-code\nx-project: RAG_NUTRITION_HEALTHY_LIVING"
+  }
+}

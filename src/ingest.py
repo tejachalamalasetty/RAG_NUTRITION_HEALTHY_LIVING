@@ -5,8 +5,22 @@ overlapping chunks, tracking page numbers so answers can cite an actual page.
 """
 
 from pathlib import Path
-
 from pypdf import PdfReader
+from transformers import AutoTokenizer
+
+
+TOKENIZER_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+_tokenizer = None
+
+
+def get_tokenizer():
+    """Load the embedding model tokenizer only when chunking is needed."""
+    global _tokenizer
+
+    if _tokenizer is None:
+        _tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_MODEL_NAME)
+
+    return _tokenizer
 
 
 # ─────────────────────────────────────────────────────────────
@@ -79,36 +93,74 @@ def load_pdf_text(pdf_path: str) -> str:
 # CHUNKING FUNCTIONS
 # ─────────────────────────────────────────────────────────────
 
-def chunk_text(text: str, chunk_size: int = 800, overlap: int = 150) -> list[str]:
+def chunk_text(text: str, chunk_size: int = 200, overlap: int = 40) -> list[str]:
     """
     Split a single string of text into overlapping chunks.
 
-    chunk_size: approximate number of characters per chunk
-    overlap: number of characters shared between consecutive chunks,
+    chunk_size: maximum number of embedding-model tokens per chunk
+    overlap: number of tokens shared between consecutive chunks,
              so a fact split across a chunk boundary isn't lost entirely
     """
     # Collapse all whitespace (including newlines/paragraph breaks) into
     # single spaces — simplifies chunking but does mean paragraph
     # boundaries are lost before splitting happens
-    text = " ".join(text.split())
+    text = text.strip()
 
+    tokenizer = get_tokenizer()
     chunks = []
-    start = 0
-    text_length = len(text)
+    separators = ["\n\n", "\n", ". ", " "]
+    remaining_text = text
 
     # Slide a window across the text: each loop grabs chunk_size
     # characters, then moves forward by (chunk_size - overlap) so the
     # next chunk repeats the last `overlap` characters of this one
-    while start < text_length:
-        end = start + chunk_size
-        chunk = text[start:end]
-        chunks.append(chunk)
-        start += chunk_size - overlap
+    while remaining_text:
+        token_data = tokenizer(
+            remaining_text,
+            add_special_tokens=False,
+            return_offsets_mapping=True,
+            verbose=False,
+        )
+        offsets = token_data["offset_mapping"]
+
+        if len(offsets) <= chunk_size:
+            chunks.append(" ".join(remaining_text.split()))
+            break
+
+        max_token_end = offsets[chunk_size - 1][1]
+        minimum_preferred_length = max_token_end // 2
+
+        split_at = None
+        for separator in separators:
+            position = remaining_text.rfind(separator, 0, max_token_end + 1)
+            if position >= minimum_preferred_length:
+                split_at = position + len(separator)
+                break
+
+        if split_at is None:
+            split_at = max_token_end
+
+        chunk = remaining_text[:split_at].strip()
+        if chunk:
+            chunks.append(" ".join(chunk.split()))
+
+        chunk_offsets = tokenizer(
+            chunk,
+            add_special_tokens=False,
+            return_offsets_mapping=True,
+            verbose=False,
+        )["offset_mapping"]
+        if overlap <= 0 or len(chunk_offsets) <= overlap:
+            next_start = len(chunk)
+        else:
+            overlap_token_start = max(len(chunk_offsets) - overlap, 0)
+            next_start = chunk_offsets[overlap_token_start][0]
+        remaining_text = remaining_text[next_start:].lstrip()
 
     return chunks
 
 
-def chunk_pages(pages: list[tuple[int, str]], chunk_size: int = 800, overlap: int = 150) -> list[dict]:
+def chunk_pages(pages: list[tuple[int, str]], chunk_size: int = 200, overlap: int = 40) -> list[dict]:
     """
     Split each page's text into overlapping chunks, tagging every chunk
     with the page number it came from — this is what makes real
